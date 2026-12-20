@@ -154,4 +154,13 @@ MongoDB must be running. The tests use a separate `fest-helpline-test` database 
 
 I used an AI assistant to generate the first version from my problem statement and feature ideas.
 
-**TODO before submitting:** describe 3 to 5 tasks really done with Code0: how it helped, what I checked myself, and the result.
+Code0 was then used on the finished code.
+
+### Code0 activity 1: tracing a request from the button to the database
+
+- **Asked:** trace what happens when an organiser clicks "Mark as resolved", step by step, until MongoDB is updated, naming the file and function each time.
+- **How it helped:** Code0 read the repository and gave a 12-step path from the React page, through the Express API, to the MongoDB update and back to the page. It also explained how errors reach the user and why the controllers need no `try/catch` in Express 5.
+- **What was checked:** the last steps were compared with `updateTicket.js`, `errorHandler.js` and `DeskTicketPage.jsx`, and they matched. The 409 conflict it describes is covered by the test "when two organisers resolve at once, only one succeeds".
+- **Outcome:** no code change was needed. The trace is a guide to how the parts connect.
+
+![End of the Code0 trace](docs/code0-trace.jpg)
