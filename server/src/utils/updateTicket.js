@@ -2,17 +2,25 @@ import { Ticket } from '../models/Ticket.js';
 import { HttpError } from './HttpError.js';
 
 /**
- * Adds a line to the timeline and sets the status, both in one update.
+ * Adds a line to the timeline and, if it is different, sets the new status.
  *
- * The filter includes the status we read earlier. If someone else changed it
- * in the meantime, nothing matches and the user is asked to reload.
+ * Two people can act at the same moment, so the filter checks the status again:
+ * - A status change needs the ticket to have the status we read earlier.
+ * - A reply to an unresolved ticket only needs it to be unresolved still.
+ * If nothing matches, the user is asked to reload.
  */
 export async function updateTicket(ticket, { status, author, message }) {
-  const updated = await Ticket.findOneAndUpdate(
-    { _id: ticket._id, status: ticket.status },
-    { $set: { status }, $push: { timeline: { author, message, at: new Date() } } },
-    { returnDocument: 'after' },
-  );
+  const isReply = status === ticket.status;
+  const isUnresolvedReply = isReply && status !== 'resolved';
+
+  const filter = {
+    _id: ticket._id,
+    status: isUnresolvedReply ? { $ne: 'resolved' } : ticket.status,
+  };
+  const changes = { $push: { timeline: { author, message, at: new Date() } } };
+  if (!isReply) changes.$set = { status };
+
+  const updated = await Ticket.findOneAndUpdate(filter, changes, { returnDocument: 'after' });
   if (!updated) {
     throw new HttpError(409, 'Someone else just updated this ticket. Reload and try again.');
   }

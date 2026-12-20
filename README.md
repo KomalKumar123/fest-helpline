@@ -164,3 +164,24 @@ Code0 was then used on the finished code.
 - **Outcome:** no code change was needed. The trace is a guide to how the parts connect.
 
 ![End of the Code0 trace](docs/code0-trace.jpg)
+
+### Code0 activity 2: adding a missing test
+
+- **Asked:** add one test showing that a participant message over 1000 characters is rejected and that the timeline does not change.
+- **How it helped:** Code0 wrote the test in `server/tests/tickets.test.js` in the same style as the others. It also pointed out that the website stops at 900 characters, so this test covers people who call the API directly.
+- **What was checked:** the change was read line by line and the full test suite was run. The length check was then removed from `readText.js` on purpose: only the new test failed. The check was put back.
+- **Outcome:** the test was kept as Code0 wrote it.
+
+### Code0 activity 3: reviewing the server for bugs and security problems
+
+- **Asked:** list the 3 most important problems in the server folder, with the file, the reason and a fix, without changing anything.
+- **How it helped:** it found a real bug that the tests had missed.
+- **What was checked:** each finding was compared with the code and, where possible, tested.
+
+| Finding | Result of the check | Outcome |
+| --- | --- | --- |
+| A reply is rejected and lost if someone changes the status at the same moment | Real. A new test failed on the old code. | Fixed in `updateTicket.js`. Code0's suggested fix could have left a reply unseen on a ticket that had just been resolved, so that case still asks the user to reload. |
+| A very long email could freeze the server for about 5 seconds | Not a problem in the app. The pattern is slow on its own, but Mongoose checks the 120-character limit first and stops there. | Pattern left unchanged. A test now guards this. |
+| The shared organiser passcode can be guessed, because wrong attempts are not limited | Real. | Not fixed. Listed under known limitations. |
+
+![Code0 explaining the lost reply bug](docs/code0-review.jpg)

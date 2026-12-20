@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { Ticket } from '../src/models/Ticket.js';
+import { updateTicket } from '../src/utils/updateTicket.js';
 
 // The tests delete all tickets, so they use their own separate database.
 const TEST_DB = 'fest-helpline-test';
@@ -63,6 +64,13 @@ test('reports every invalid field and stores nothing', async () => {
   assert.equal(await Ticket.countDocuments(), 0);
 });
 
+test('a very long invalid email is rejected quickly', async () => {
+  const start = Date.now();
+  const email = `a@${'.'.repeat(90000)}@`;
+  await api.post('/api/tickets').send({ ...validTicket, email }).expect(400);
+  assert.ok(Date.now() - start < 1000);
+});
+
 test('a participant cannot set the status or assignee', async () => {
   const ticket = await createTicket({ status: 'resolved', assignee: 'Me' });
   assert.equal(ticket.status, 'open');
@@ -104,12 +112,34 @@ test('when two organisers resolve at once, only one succeeds', async () => {
   assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
 });
 
+test('a reply is kept when the status changes at the same moment', async () => {
+  const { _id } = await createTicket();
+  const oldCopy = await Ticket.findById(_id);
+  const reply = { status: 'open', author: 'participant', message: 'More details' };
+
+  await setStatus(_id, { status: 'in-progress' }).expect(200);
+  const updated = await updateTicket(oldCopy, reply);
+  assert.equal(updated.status, 'in-progress');
+  assert.equal(updated.timeline.at(-1).message, 'More details');
+
+  // A reply must not disappear into a ticket that was just resolved.
+  await setStatus(_id, { status: 'resolved', note: 'Done' }).expect(200);
+  await assert.rejects(updateTicket(oldCopy, reply), { status: 409 });
+});
+
 test('both sides can send messages', async () => {
   const { _id, code, email } = await createTicket();
   await desk('post', `/tickets/${_id}/replies`).send({ message: 'Which bank?' }).expect(201);
   const response = await api.post('/api/tickets/reply').send({ code, email, message: 'SBI' }).expect(201);
   assert.equal(response.body.timeline.length, 3);
   await api.post('/api/tickets/reply').send({ code, email, message: ' ' }).expect(400);
+});
+
+test('a participant message over 1000 characters is rejected and not stored', async () => {
+  const { _id, code, email, timeline } = await createTicket();
+  await api.post('/api/tickets/reply').send({ code, email, message: 'a'.repeat(1001) }).expect(400);
+  const stored = await Ticket.findById(_id);
+  assert.equal(stored.timeline.length, timeline.length);
 });
 
 test('a participant reply opens a resolved ticket again', async () => {
